@@ -134,11 +134,21 @@ GBPS_BY_ARCH = {
     'gfx90a': 1600,
     'gfx942': 5300,
     'gfx950': 8000,
+    'B200': 8000,
 }
+
+def detect_cuda():
+    # Prefer ROCm when a real gfx agent is present; otherwise fall back to
+    # CUDA if nvidia-smi reports a GPU. This avoids mis-detecting hosts that
+    # have /opt/rocm installed but only NVIDIA hardware.
+    if getspecs.getgfx(0, False) != 'N/A':
+        return False
+    success, cout = getspecs._subprocess_helper(["nvidia-smi", "-L"])
+    return success and bool(cout.strip())
 
 def write_machine_spec_yaml(machine_spec_filename, device_number=0):
     machine_spec_dict = {}
-    cuda = False
+    cuda = detect_cuda()
     machine_spec_dict['arch'] = getspecs.getgfx(device_number, cuda)
     if machine_spec_dict['arch'] == 'N/A':
         print("Unable to detect GPU architecture for device {}".format(device_number))
@@ -190,7 +200,7 @@ if __name__ =='__main__':
 
     args = parser.parse_args()
 
-    cuda = False
+    cuda = detect_cuda()
     arch = getspecs.getgfx(args.device_number, cuda)
     if arch == 'N/A':
         print("Unable to detect GPU architecture for device {}".format(args.device_number))
