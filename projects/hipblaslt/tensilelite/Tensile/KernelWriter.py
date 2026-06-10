@@ -9859,6 +9859,12 @@ class KernelWriter(metaclass=abc.ABCMeta):
     # Pass-2: insert barriers by token state transitions.
     tokenState = {}
     branchTokenStateSnapshot = {}
+    # Back-edge modeling for loop bodies: maps a token to the effective state
+    # that its first access inside the current loop must be evaluated against,
+    # plus the set of tokens for which the override is still pending (i.e. the
+    # token has not been seen yet during the in-order walk of the loop body).
+    loopEntryOverride = {}
+    loopPendingTokens = set()
 
     def _isOptNllEndLabelName(labelName):
       return isinstance(labelName, str) and "OptNLL_End" in labelName
@@ -9881,8 +9887,49 @@ class KernelWriter(metaclass=abc.ABCMeta):
           return list(memTokenObj.tokens)
       return []
 
-    def _rewriteModuleInOrder(mod: Module):
+    def _collectLoopTokenAccess(mod: Module, lastAccess):
+      # Scan a loop body in program order and record, per token, the access
+      # type of its LAST occurrence within the body. That last access is the
+      # state a token is left in when the loop branches back to its head, so
+      # it is the state the next iteration's first access must be checked
+      # against (the loop back-edge).
+      for item in mod.items():
+        if isinstance(item, Module):
+          _collectLoopTokenAccess(item, lastAccess)
+          continue
+        if not isinstance(item, Instruction):
+          continue
+        access = _classifyTokenAccess(item)
+        tokens = _getTokenList(item)
+        if access is None or not tokens:
+          continue
+        for token in tokens:
+          lastAccess[token] = access
+
+    def _rewriteModuleInOrder(mod: Module, insideLoop=False):
       nonlocal insertedCount
+      # The outermost "loopBody" module is the only one that owns a back-edge;
+      # nested "loopBody" modules are just unrolled iteration copies executed
+      # straight-line within a single trip, so they must not be treated as
+      # independent loops.
+      isLoopHead = (getattr(mod, "name", None) == "loopBody" and not insideLoop)
+      if isLoopHead:
+        lastAccess = {}
+        _collectLoopTokenAccess(mod, lastAccess)
+        for token, access in lastAccess.items():
+          tailState = "writing" if access == "write" else "reading"
+          preState = tokenState.get(token, "standby")
+          # A barrier at the loop head is needed if the first access conflicts
+          # with EITHER the pre-loop state (first iteration) or the loop-tail
+          # state (subsequent iterations via the back-edge). When the two
+          # disagree and neither is standby, force a barrier regardless of the
+          # head access by using a sentinel "conflict" state.
+          if preState == "standby" or preState == tailState:
+            loopEntryOverride[token] = tailState
+          else:
+            loopEntryOverride[token] = "conflict"
+          loopPendingTokens.add(token)
+
       rewrittenItems = []
       for item in mod.items():
         if hasattr(item, "getLabelName"):
@@ -9895,7 +9942,7 @@ class KernelWriter(metaclass=abc.ABCMeta):
           continue
 
         if isinstance(item, Module):
-          _rewriteModuleInOrder(item)
+          _rewriteModuleInOrder(item, insideLoop=insideLoop or isLoopHead)
           rewrittenItems.append(item)
           continue
         if not isinstance(item, Instruction):
@@ -9917,8 +9964,16 @@ class KernelWriter(metaclass=abc.ABCMeta):
 
         barrierTokens = []
         for token in tokens:
-          state = tokenState.get(token, "standby")
-          if access == "read" and state == "writing":
+          if token in loopPendingTokens:
+            # First access of this token inside the loop body: evaluate it
+            # against the back-edge-aware effective entry state.
+            state = loopEntryOverride.get(token, tokenState.get(token, "standby"))
+            loopPendingTokens.discard(token)
+          else:
+            state = tokenState.get(token, "standby")
+          if state == "conflict":
+            barrierTokens.append(token)
+          elif access == "read" and state == "writing":
             barrierTokens.append(token)
           elif access == "write" and state == "reading":
             barrierTokens.append(token)
@@ -9938,6 +9993,10 @@ class KernelWriter(metaclass=abc.ABCMeta):
         rewrittenItems.append(item)
 
       mod.setItems(rewrittenItems)
+
+      if isLoopHead:
+        loopEntryOverride.clear()
+        loopPendingTokens.clear()
 
     _rewriteModuleInOrder(rootModule)
     print2(f"[postMainLoopBarrierCheckAndReset] removed {removedCount} barriers, inserted {insertedCount} barriers")
