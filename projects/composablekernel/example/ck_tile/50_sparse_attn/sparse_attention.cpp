@@ -806,7 +806,7 @@ float sparge_sage_sparse_attention(const ck_tile::HostTensor<DataType_>& TQ,
             ck_tile::TileSageAttnTraits<false, false, false, false, QSE::PERTENSOR>::kBlockScaleSizeK == 128,
             "host block_scale_size literals must match TileSageAttnTraits::kBlockScaleSizeQ/K");
     }
-    if(qscale == "blockscale" || qscale == "pertensor")
+    if(qscale == "perblock" || qscale == "pertensor")
     {
         // PERTENSOR uses one global per-(b,h) scale; block_scale_size 128 keeps the workspace
         // sizing (ceil(S/128) scales) >= the single scale the global-absmax quant writes.

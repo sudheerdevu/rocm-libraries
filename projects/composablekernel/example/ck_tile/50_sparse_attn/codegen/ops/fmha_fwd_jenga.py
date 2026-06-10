@@ -69,17 +69,17 @@ using fmha_shape_{F_idx} = ck_tile::TileFmhaShape<fmha_block_tile_{F_idx},
                                       {F_vlayout}>;
 
 // TileFmhaTraits: spad, skpad, dpad, dvpad, has_logits_soft_cap, bias_enum,
-//                 store_lse, has_dropout, has_randval, quant_scale_enum, occupancy, is_v_rowmajor_skip
+//                 has_bias_grad, store_lse, has_dropout, quant_scale_enum, occupancy, skip_min_seqlen_q
 using fmha_trait_{F_idx} = ck_tile::TileFmhaTraits<{F_spad},
                                                     {F_skpad},
                                                     {F_dpad},
                                                     {F_dvpad},
                                                     {F_logits_cpp},
                                                     {F_bias},
-                                                    false,  // store_lse - NOT supported
-                                                    false,  // has_dropout - NOT supported
-                                                    false,  // has_randval - NOT supported
-                                                    ck_tile::BlockAttentionQuantScaleEnum::NO_SCALE,  // FP8 quant - NOT supported
+                                                    false,
+                                                    false,
+                                                    false,
+                                                    ck_tile::BlockAttentionQuantScaleEnum::NO_SCALE,
                                                     {F_occupancy},
                                                     false>;
 

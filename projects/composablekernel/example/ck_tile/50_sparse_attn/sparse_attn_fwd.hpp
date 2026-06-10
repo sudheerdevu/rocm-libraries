@@ -798,7 +798,7 @@ float fmha_vsa_fwd(fmha_vsa_fwd_args, const ck_tile::stream_config&);
 
 // ============================ sparge_sage (quantized sparge) ============================
 // Supports batch + group, causal / sliding-window mask, ALIBI / elementwise bias, all four qscale
-// granularities (PERWARP / PERTHREAD / BLOCKSCALE / PERTENSOR), INT8 or FP8 Q/K (i8fp8bf16 /
+// granularities (PERWARP / PERTHREAD / PERBLOCK / PERTENSOR), INT8 or FP8 Q/K (i8fp8bf16 /
 // fp8bf16); hdim128. Reuses the sparge fused preprocess (with Q/K quant fused in) + mask
 // prediction, then runs the quantized sage attention pipeline. V is FP8 with per-channel
 // v_descale, quantized on the host (the only V path).

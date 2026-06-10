@@ -39,7 +39,7 @@ To speed up compile time we instantiate the kernels into separate `.cpp` files s
 `tile_example_sparse_attn_fwd` is the example executable, implemented in `example_sparse_attn_fwd.cpp`. You can type `./bin/tile_example_sparse_attn_fwd -?` to list all the arguments. Below is an example of the output (may subject to change):
 ```
         -api    sparse attention API: jenga (default) / vsa / sparge / sparge_sage
-     -qscale    sparge_sage quant scale mode: perwarp|blockscale|perthread|pertensor (default:perwarp)
+     -qscale    sparge_sage quant scale mode: perwarp|perblock|perthread|pertensor (default:perwarp)
     -qkdtype    sparge_sage Q/K quant dtype: int8 (i8fp8bf16) | fp8 (fp8bf16); V always fp8 (default:int8)
           -v    0:no validation, 1:validation (default:1)
        -mode    kernel mode. 0:batch, 1:group (jenga + vsa + sparge) (default:0)
@@ -177,7 +177,7 @@ At the C++ API level, `ck_tile::sparge_hyperparam_args` carries one device point
 
 Flags:
 * `-prec=bf16` — required; the I/O dtype is bf16 (quant dtypes are `i8fp8bf16` / `fp8bf16`).
-* `-qscale=perwarp|blockscale|perthread|pertensor` — quantization scale granularity.
+* `-qscale=perwarp|perblock|perthread|pertensor` — quantization scale granularity.
 * `-qkdtype=int8|fp8` — Q/K quant dtype (default `int8`; pass `fp8` for FP8 Q/K).
 * Inherits sparge's selection and feature flags: `-sparsity` / `-sparge_mode`, `-mode=1` (group), `-mask=t/b/g.../xt` (causal / generic / SWA), `-bias=e:0/1/2` (elementwise), `-bias=a[:1]` (ALIBI, needs `-mask`), GQA (`-h_k`), `-sink=1`, `-print_sparsity=1`.
 

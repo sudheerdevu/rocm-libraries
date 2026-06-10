@@ -19,7 +19,7 @@ auto create_args(int argc, char* argv[])
                 "  sparge: SpargeAttention (preprocess + mask prediction + attention)\n"
                 "  sparge_sage: quantized SpargeAttention (INT8 QK, FP8 V; -qscale)")
         .insert("qscale", "perwarp",
-                "sparge_sage quantization scale mode: perwarp|blockscale|perthread|pertensor")
+                "sparge_sage quantization scale mode: perwarp|perblock|perthread|pertensor")
         .insert("qkdtype", "int8",
                 "sparge_sage Q/K quant dtype: int8 (i8fp8bf16) | fp8 (fp8bf16). V is always fp8.")
         .insert("v", "1", "0:no validation, 1:validation")
@@ -37,9 +37,9 @@ auto create_args(int argc, char* argv[])
         .insert("sparsity", "0.5",
                 "target sparsity ratio [0,1). 0=dense, higher=more sparse.\n"
                 "  jenga / vsa: random-mask activation probability (skip ratio).\n"
-                "  sparge: passed to the algorithm selected by -sparge_mode (see below).")
+                "  sparge / sparge_sage: passed to the algorithm selected by -sparge_mode (see below).")
         .insert("sparge_mode", "topk",
-                "sparge: block-selection algorithm.\n"
+                "sparge / sparge_sage: block-selection algorithm.\n"
                 "  topk (default): pick max(1, round((1-sparsity) * num_k_blocks)) blocks\n"
                 "                  per Q-block. Realised sparsity matches -sparsity exactly.\n"
                 "  cdf:            CDF threshold; greedily add blocks until cumulative softmax\n"
@@ -51,7 +51,7 @@ auto create_args(int argc, char* argv[])
                 "'t', top-left causal mask, 'b', bottom-r causal mask\n"
                 "'t:l,r', top-left sliding window attn(swa) with FA style left right size\n"
                 "'b:l,r', bottom-r sliding window attn(swa) with FA style left right size\n"
-                "(supported only by `vsa` and `sparge`; `jenga` ignores this flag)")
+                "(supported by `vsa` / `sparge` / `sparge_sage`; `jenga` ignores this flag)")
         .insert("sink", "0", "1: attention sink (always include first K block, sparge only)")
         .insert("pvthreshd", "0.0",
                 "P*V skip threshold for sparge (0 = disabled; >0 enables Stage 2)")
@@ -68,7 +68,7 @@ auto create_args(int argc, char* argv[])
                 "sparge: per-Q-head pvthreshd, comma-separated floats of length nhead_q.\n"
                 "Overrides scalar -pvthreshd / -perhead_test for the pvthreshd field.")
         .insert("bias", "n",
-                "sparge bias (Phase 1+2, batch only):\n"
+                "sparge / sparge_sage bias (Phase 1+2, batch only):\n"
                 "  n / 0          : no bias\n"
                 "  e / 1          : elementwise rank=0 (1*1*sq*sk, broadcast across b/h)\n"
                 "  e:1 / 1:1      : elementwise rank=1 (1*h*sq*sk, broadcast across b)\n"
@@ -83,7 +83,7 @@ auto create_args(int argc, char* argv[])
         .insert("block_size", "128", "block size for sparse attention (BLKQ=BLKK)")
         .insert("vlayout", "r", "r for row-major(seqlen*hdim), c for col-major(hdim*seqlen)")
         .insert("mode", "0",
-                "kernel mode. 0:batch, 1:group (jenga + vsa + sparge)")
+                "kernel mode. 0:batch, 1:group (jenga + vsa + sparge + sparge_sage)")
         .insert("json", "0",
                 "1 to also emit a JSON-Lines summary (prefix 'JSON '). 0 to skip.")
         .insert("jsonfile", "",

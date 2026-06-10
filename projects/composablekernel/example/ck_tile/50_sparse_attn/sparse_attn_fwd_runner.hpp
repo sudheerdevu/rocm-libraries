@@ -1644,10 +1644,10 @@ sparse_attn_result sparse_attn_fwd_run(
         }
         else
         {
-            if(qscale != "perwarp" && qscale != "blockscale" && qscale != "perthread" &&
+            if(qscale != "perwarp" && qscale != "perblock" && qscale != "perthread" &&
                qscale != "pertensor")
             {
-                std::cerr << "error: -qscale must be perwarp|blockscale|perthread|pertensor for "
+                std::cerr << "error: -qscale must be perwarp|perblock|perthread|pertensor for "
                              "sparge_sage, got '"
                           << qscale << "'\n";
                 return sparse_attn_result::failure;
@@ -1764,13 +1764,13 @@ sparse_attn_result sparse_attn_fwd_run(
                 // Dequantize Q/K with the SAME quant granularity the kernel uses for this qscale,
                 // so the validation faithfully models the kernel's quant (instead of always PERWARP
                 // and leaning on dequant(quant(x))~=x tolerance). Granularity (tokens per scale):
-                //   perwarp 32/64, perthread 4/16, blockscale 128/128, pertensor = whole (b,h).
+                //   perwarp 32/64, perthread 4/16, perblock 128/128, pertensor = whole (b,h).
                 // INT8 uses scale=absmax/127; fp8 uses scale=absmax/fp8_max with an fp8 round-trip.
                 const bool qs_pertensor = (qscale == "pertensor");
                 const ck_tile::index_t gran_q =
-                    (qscale == "perthread") ? 4 : (qscale == "blockscale") ? 128 : 32;
+                    (qscale == "perthread") ? 4 : (qscale == "perblock") ? 128 : 32;
                 const ck_tile::index_t gran_k =
-                    (qscale == "perthread") ? 16 : (qscale == "blockscale") ? 128 : 64;
+                    (qscale == "perthread") ? 16 : (qscale == "perblock") ? 128 : 64;
                 ck_tile::HostTensor<T> q_deq({batch, nhead, seqlen_q, hdim_q});
                 ck_tile::HostTensor<T> k_deq({batch, nhead_k, seqlen_k, hdim_q});
                 // smooth_k: per-channel global K-mean, centered out of K before quant (K only;
@@ -2140,10 +2140,10 @@ sparse_attn_result sparse_attn_fwd_run(
         }
         else
         {
-            if(qscale != "perwarp" && qscale != "blockscale" && qscale != "perthread" &&
+            if(qscale != "perwarp" && qscale != "perblock" && qscale != "perthread" &&
                qscale != "pertensor")
             {
-                std::cerr << "error: -qscale must be perwarp|blockscale|perthread|pertensor for "
+                std::cerr << "error: -qscale must be perwarp|perblock|perthread|pertensor for "
                              "sparge_sage, got '" << qscale << "'\n";
                 return sparse_attn_result::failure;
             }
@@ -2264,12 +2264,12 @@ sparse_attn_result sparse_attn_fwd_run(
             {
                 pass = true;
                 // Faithful per-qscale granularity (tokens per scale) for the dequant reference:
-                //   perwarp 32/64, perthread 4/16, blockscale 128/128, pertensor = whole sequence.
+                //   perwarp 32/64, perthread 4/16, perblock 128/128, pertensor = whole sequence.
                 const bool qs_pertensor = (qscale == "pertensor");
                 const ck_tile::index_t gran_q =
-                    (qscale == "perthread") ? 4 : (qscale == "blockscale") ? 128 : 32;
+                    (qscale == "perthread") ? 4 : (qscale == "perblock") ? 128 : 32;
                 const ck_tile::index_t gran_k =
-                    (qscale == "perthread") ? 16 : (qscale == "blockscale") ? 128 : 64;
+                    (qscale == "perthread") ? 16 : (qscale == "perblock") ? 128 : 64;
                 const ck_tile::index_t scales_per_blk_q = block_size / gran_q;
                 const ck_tile::index_t scales_per_blk_k = block_size / gran_k;
                 for(int32_t b = 0; b < batch; ++b)
